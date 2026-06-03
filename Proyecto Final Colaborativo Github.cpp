@@ -1,7 +1,8 @@
 #include <iostream>
 #include <string>
 #include <iomanip>
- 
+ #include <fstream>
+
 using namespace std;
 const int MAX_PRODUCTOS_CATALOGO = 50;
 const int MAX_ITEMS_CARRITO      = 20;
@@ -44,7 +45,17 @@ struct Plataforma {
     int      numUsuarios;
 };
  
- 
+ struct OrdenDeCompra {
+    int         idOrden;
+    Usuario     usuario;
+    ItemCarrito productos[MAX_ITEMS_CARRITO];
+    int         numProductos;
+    double      subtotal;
+    double      impuestos;
+    double      envio;
+    double      total;
+};
+
 void mostrarProducto(const Producto& p) {
     cout << "  [ID:" << setw(3) << p.id << "] "
          << left << setw(28) << p.nombre
@@ -219,7 +230,103 @@ void listarCarritosTodosUsuarios(const Plataforma& plat) {
     for (int i = 0; i < plat.numUsuarios; i++)
         listarCarritosUsuario(plat.usuarios[i]);
 }
- 
+ void generarOrdenTXT(const OrdenDeCompra& orden) {
+    
+    string nombreFactura = "factura_" + to_string(orden.idOrden) + ".txt";
+    ofstream archivoVisual(nombreFactura);
+    
+    if (archivoVisual.is_open()) {
+        archivoVisual << "========================================\n";
+        archivoVisual << "          TIENDA C++ - FACTURA\n";
+        archivoVisual << "========================================\n";
+        archivoVisual << "FACTURA NRO: " << orden.idOrden << "\n";
+        archivoVisual << "CLIENTE    : " << orden.usuario.nombre << " (ID: " << orden.usuario.id << ")\n";
+        archivoVisual << "----------------------------------------\n";
+        archivoVisual << left << setw(6) << "CANT" << setw(24) << "DESCRIPCION" << "PRECIO\n";
+        archivoVisual << "----------------------------------------\n";
+        
+        for (int i = 0; i < orden.numProductos; i++) {
+            archivoVisual << left << setw(6) << orden.productos[i].cantidad 
+                          << setw(24) << orden.productos[i].nombreProducto 
+                          << "$" << fixed << setprecision(2) << orden.productos[i].precioUnitario << "\n";
+        }
+        
+        archivoVisual << "----------------------------------------\n";
+        archivoVisual << right << setw(30) << "SUBTOTAL: $" << fixed << setprecision(2) << orden.subtotal << "\n";
+        archivoVisual << setw(30) << "IMPUESTOS (19%): $" << fixed << setprecision(2) << orden.impuestos << "\n";
+        archivoVisual << setw(30) << "ENVIO: $" << fixed << setprecision(2) << orden.envio << "\n";
+        archivoVisual << "========================================\n";
+        archivoVisual << setw(30) << "TOTAL A PAGAR: $" << fixed << setprecision(2) << orden.total << "\n";
+        archivoVisual << "========================================\n";
+        archivoVisual << "       ¡Gracias por su compra!\n";
+        archivoVisual.close();
+    }
+
+    
+    ofstream archivoDatos("datos_ordenes.txt", ios::app); 
+    
+    if (archivoDatos.is_open()) {
+        archivoDatos << orden.idOrden << " " 
+                     << orden.usuario.id << " "
+                     << orden.subtotal << " " 
+                     << orden.impuestos << " " 
+                     << orden.envio << " " 
+                     << orden.total << " "
+                     << orden.numProductos << " ";
+                     
+        // Guardamos solo los IDs y cantidades, el texto no importa para los cálculos
+        for (int i = 0; i < orden.numProductos; i++) {
+            archivoDatos << orden.productos[i].idProducto << " " << orden.productos[i].cantidad << " ";
+        }
+        archivoDatos << "\n"; // Salto de línea para la siguiente orden
+        archivoDatos.close();
+    }
+    
+    cout << "  [TXT] Factura visual creada: " << nombreFactura << "\n";
+    cout << "  [DATOS] Registro guardado en BD oculta (datos_ordenes.txt)\n";
+}
+void pagarCarrito(Usuario& u, int idCarrito, int& siguienteIdOrden) {
+    int idxCarrito = buscarCarritoEnUsuario(u, idCarrito);
+    if (idxCarrito == -1) {
+        cout << "  [!] Carrito no encontrado.\n"; 
+        return;
+    }
+    
+    Carrito& c = u.carritos[idxCarrito];
+    
+    if (c.pagado) {
+        cout << "  [!] El carrito #" << idCarrito << " ya esta pagado.\n"; 
+        return;
+    }
+    if (c.numItems == 0) {
+        cout << "  [!] El carrito #" << idCarrito << " esta vacio, no se puede pagar.\n"; 
+        return;
+    }
+
+    // Llenar los datos de la orden
+    OrdenDeCompra orden;
+    orden.idOrden = siguienteIdOrden++;
+    orden.usuario = u;
+    orden.numProductos = c.numItems;
+    
+    for (int i = 0; i < c.numItems; i++) {
+        orden.productos[i] = c.items[i];
+    }
+    
+    // Cálculos matemáticos
+    orden.subtotal = calcularTotalCarrito(c);
+    orden.impuestos = orden.subtotal * 0.19; // 19% de impuestos
+    orden.envio = 15.00;                     // Costo de envío fijo
+    orden.total = orden.subtotal + orden.impuestos + orden.envio;
+
+    // Marcar el carrito como pagado
+    c.pagado = true; 
+
+    // Generar el TXT llamando a tu otra función
+    cout << "\n  --- PROCESANDO PAGO DE CARRITO #" << idCarrito << " ---\n";
+    generarOrdenTXT(orden);
+    cout << "  [OK] Carrito pagado. Total cobrado: $" << fixed << setprecision(2) << orden.total << "\n";
+}
 
 int main() {
     cout << fixed << setprecision(2);

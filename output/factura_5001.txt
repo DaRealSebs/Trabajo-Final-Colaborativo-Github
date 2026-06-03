@@ -1,0 +1,19 @@
+========================================
+          TIENDA C++ - FACTURA
+========================================
+FACTURA NRO: 5001
+CLIENTE    : Carlos Perez (ID: 1)
+----------------------------------------
+CANT  DESCRIPCION             PRECIO
+----------------------------------------
+1     Laptop Dell Inspiron    $1200.00
+2     Mouse Logitech MX       $45.99
+1     Teclado Mecanico HyperX $89.99
+----------------------------------------
+                   SUBTOTAL: $1381.97
+            IMPUESTOS (19%): $262.57
+                      ENVIO: $15.00
+========================================
+              TOTAL A PAGAR: $1659.54
+========================================
+       ¡Gracias por su compra!
